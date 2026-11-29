@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>考场分钟预算</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f2ea; color: #26231d; line-height: 1.6; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px 14px 40px; }
+  h1 { font-size: 26px; letter-spacing: 1px; }
+  .lead { color: #5b554a; font-size: 14px; margin: 4px 0 14px; }
+  .card { background: #fffdf8; border-radius: 8px; padding: 14px; border: 1px solid #ddd5c4; margin-bottom: 14px; min-width: 0; }
+  .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 8px; overflow-wrap: anywhere; }
+  label { font-size: 12px; color: #5b554a; display: block; overflow-wrap: anywhere; }
+  textarea, input { font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid #c8bfad; border-radius: 6px; width: 100%; min-width: 0; background: #fff; }
+  textarea { resize: vertical; min-height: 140px; line-height: 1.7; font-family: ui-monospace, "SF Mono", Menlo, "PingFang SC", monospace; font-size: 13px; }
+  .bad { border-color: #a8321f !important; background: #fcefea !important; }
+  button { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 6px; border: 1px solid #7a4b12; background: #7a4b12; color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: #7a4b12; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .err { display: none; background: #fcefea; border: 1px solid #e3b3a6; color: #8a2414; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; overflow-wrap: anywhere; }
+  .muted { color: #6b6457; font-size: 12px; overflow-wrap: anywhere; }
+  .inputs { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; }
+  .grid1 > div { margin-bottom: 8px; }
+  #big { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+  #facts { margin: 10px 0 0 18px; font-size: 13px; } #facts li { margin: 3px 0; overflow-wrap: anywhere; }
+  .score { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; }
+  .score div { min-width: 0; } .score b { font-size: 26px; display: block; line-height: 1.2; } .score span { font-size: 12px; color: #6b6457; }
+  .score .alt b { color: #8c8577; }
+  .tbl { overflow-x: auto; } table.t { border-collapse: collapse; width: 100%; font-size: 13px; }
+  #tbl { min-width: 640px; }
+  table.t th, table.t td { border-bottom: 1px solid #ebe4d6; padding: 6px 7px; text-align: right; vertical-align: top; }
+  table.t th:first-child, table.t td:first-child { text-align: left; overflow-wrap: anywhere; min-width: 90px; }
+  table.t td:not(:first-child) { white-space: nowrap; }
+  table.t th { font-weight: 500; color: #6b6457; }
+  table.t tr.sum td { font-weight: 600; border-top: 2px solid #c8bfad; }
+  td.cut { color: #a8321f; font-weight: 600; }
+  .strip { position: relative; height: 44px; border-radius: 4px; overflow: hidden; background: #efe9dc; display: flex; }
+  .strip div { height: 100%; min-width: 0; border-right: 2px solid #fffdf8; overflow: hidden; }
+  .strip em { font-style: normal; font-size: 12px; color: #fff; display: block; padding: 12px 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .strip .d { background: #b98a3e; } .strip .g { background: #e6c98f; } .strip .r { background: #d9d3c6; } .strip .s { background: repeating-linear-gradient(45deg, #efe9dc 0 6px, #e4dccb 6px 12px); }
+  .lane { font-size: 12px; color: #5b554a; margin-top: 4px; }
+  #clock { list-style: none; font-size: 13px; margin-top: 10px; }
+  #clock li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; padding: 4px 0; border-bottom: 1px dashed #e4dccb; }
+  #clock li b { font-variant-numeric: tabular-nums; } #clock li span { overflow-wrap: anywhere; }
+  .legend { font-size: 12px; color: #5b554a; display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+  .legend i { display: inline-block; width: 14px; height: 12px; vertical-align: -1px; margin-right: 5px; border-radius: 2px; }
+  #curve { overflow-x: auto; } #curve svg { display: block; max-width: none; }
+  .sug { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; } .sug span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .sug button { flex: none; }
+  @media (max-width: 720px) { h1 { font-size: 22px; } .inputs { grid-template-columns: minmax(0, 1fr); }
+    table.t { font-size: 12px; } table.t th, table.t td { padding: 4px 4px; } #clock li { grid-template-columns: 96px minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>考场分钟预算</h1>
+  <p class="lead">题做不完的时候，按卷面顺序埋头做，往往是最后一部分整块来不及。把每部分的题数、分值、你平时每题要几秒、做对几成填进来，这页逐题算一遍：哪部分该全做、哪部分该少做多蒙，看表时每到几分几秒该换到下一部分，预期能多拿几分。</p>
+
+  <div class="card">
+    <div class="inputs">
+      <div class="grid1">
+        <div><label for="total">考试总时长（分钟）</label><input id="total" maxlength="6" inputmode="decimal"></div>
+        <div><label for="reserve">最后留给涂卡、检查（分钟）</label><input id="reserve" maxlength="6" inputmode="decimal"></div>
+        <div><label for="tg">蒙一题要几秒</label><input id="tg" maxlength="3" inputmode="numeric"></div>
+      </div>
+      <div>
+        <label for="sections">每行一个部分，按卷面顺序：「名字 题数题 每题分值分 每题秒数秒 正确率%」，可在末尾加「蒙30%」（不写按四选一 25%，不能蒙写「蒙0%」）。</label>
+        <textarea id="sections" spellcheck="false"></textarea>
+        <div class="row" id="presets"></div>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:8px">每题秒数和正确率照你最近几次练习填（做对的题数 ÷ 做了的题数）。默认数是虚构的一张练习卷，每题 1 分只是举例，不是任何考试的官方分值。</p>
+  </div>
+
+  <div class="err" id="error"></div>
+
+  <div id="out">
+    <div class="card">
+      <h2>结论</h2>
+      <div id="big"></div>
+      <div class="score"><div><b id="sBest"></b><span>照这份预算的预期分</span></div><div class="alt"><b id="sOrd"></b><span>照卷面顺序硬做</span></div><div class="alt"><b id="sFull"></b><span>满分</span></div></div>
+      <ul id="facts"></ul>
+    </div>
+
+    <div class="card">
+      <h2>预算表：每部分做几题、蒙几题、分到几分钟</h2>
+      <div class="tbl"><table class="t" id="tbl"></table></div>
+      <p class="muted" style="margin-top:6px">红字是比「全做」少做的部分。同一部分里先做后蒙：挑你最有把握的题做，剩下的蒙。屏幕窄时表格可以左右滑。</p>
+    </div>
+
+    <div class="card">
+      <h2>看表时刻：开考后几分几秒该换下一部分</h2>
+      <div class="strip" id="strip"></div>
+      <div class="lane" id="lane"></div>
+      <div class="legend"><span><i style="background:#b98a3e"></i>认真做</span><span><i style="background:#e6c98f"></i>蒙</span><span><i style="background:#d9d3c6"></i>空着的余量</span><span><i style="background:repeating-linear-gradient(45deg,#efe9dc 0 4px,#e4dccb 4px 8px)"></i>留给涂卡检查</span></div>
+      <ul id="clock"></ul>
+    </div>
+
+    <div class="card">
+      <h2>多给几分钟能多几分</h2>
+      <div id="curve"></div>
+      <p class="muted" style="margin-top:6px">横轴是可用时间（已扣掉涂卡检查），竖轴是同样的题、同样的正确率下，最好的分法能拿的预期分。红点是现在。越往右越平：时间越宽裕，多出来的分钟越不值钱。</p>
+    </div>
+
+    <div class="card" id="sugCard">
+      <h2>改一处试试（点了直接改上面的输入）</h2>
+      <div id="sugs"></div>
+    </div>
+
+    <div class="card">
+      <h2>带走</h2>
+      <div class="row">
+        <button id="dlPNG">结果卡 PNG</button><button id="dlCSV" class="ghost">预算表 CSV</button><button id="dlMD" class="ghost">文字 MD</button><button id="dlJSON" class="ghost">备份 JSON</button>
+        <button id="reset" class="ghost">恢复默认</button>
+      </div>
+      <p class="muted" style="margin-top:8px">填的内容只存在这台设备的浏览器里，刷新后还在；不会上传。</p>
+    </div>
+
+    <div class="card">
+      <h2>这页怎么算的、不管什么</h2>
+      <p class="muted">每道题只有三种处理：认真做（花你填的秒数，平均得 分值 × 正确率）、蒙一个（花「蒙一题」的秒数，平均得 分值 × 蒙对率）、空着。时间按整秒，逐题做 0/1 背包，精确找出预期分最高的分法；同样高分时选最先算到的那一种。<br>「照卷面顺序硬做」：从第一题往下做，做这一题之后剩的时间如果不够把后面的题都蒙一遍，就从这一题开始全蒙。<br>不管的：同一部分里题有难有易（这页按平均每题秒数）、做到后面会累、答错倒扣分、蒙的时候排除一两个选项。预期分是平均，不是保证；真考时上下浮动。</p>
+    </div>
+  </div>
+</div>
+
+  <script>
+/* 考场分钟预算 · 计算核心（浏览器挂 window.AppCore，Node 用 module.exports）
+ * 一场限时考试分几个部分，每部分有题数、每题分值、你平时每题要几秒、做的正确率、蒙的命中率。
+ * 时间不够全做时，每道题只有三种处理：认真做（花 t 秒，期望得 分值×正确率）、蒙一个（花 蒙一题的秒数，期望得 分值×蒙对率）、空着。
+ * 用逐题 0/1 背包（时间按整秒）精确求「预期得分最高」的分法；再和「照卷面顺序硬做、快没时间时剩下全蒙」比。
+ * 所有数字都由使用者填写；默认是虚构的练习数据，不代表任何考试的官方分值或任何人的真实水平。 */
+(function (root) {
+  'use strict';
+  const EPS = 1e-9;
+  const MAX_SECTIONS = 8, MAX_Q = 200, MAX_TOTAL_Q = 400, MAX_MIN = 300;
+  const DEFAULT = {
+    total: '120', reserve: '5', tg: '5',
+    sections: '常识判断 20题 1分 40秒 55%\n言语理解 40题 1分 50秒 75%\n数量关系 15题 1分 120秒 60%\n判断推理 40题 1分 60秒 75%\n资料分析 20题 1分 75秒 80%',
+  };
+  const PRESETS = [
+    ['行测练习卷（默认，虚构）', DEFAULT],
+    ['时间其实够用', { total: '90', reserve: '5', tg: '5', sections: '选择题 30题 2分 60秒 80%\n判断题 20题 1分 20秒 85% 蒙50%\n简答题 4题 5分 300秒 70% 蒙0%' }],
+    ['只剩 20 分钟、不蒙就空着', { total: '20', reserve: '0', tg: '5', sections: '填空 12题 4分 90秒 70% 蒙0%\n计算 3题 12分 420秒 60% 蒙0%' }],
+  ];
+  const FIELDS = ['total', 'reserve', 'tg', 'sections'];
+
+  /* —— 格式化 —— */
+  function group(v, dec) {
+    const neg = v < 0; v = Math.abs(v);
+    const f = Math.round(v * Math.pow(10, dec));
+    const ip = Math.floor(f / Math.pow(10, dec));
+    let s = String(ip).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (dec) { const c = f % Math.pow(10, dec); if (c) s += '.' + String(c).padStart(dec, '0').replace(/0+$/, ''); }
+    return (neg && f ? '−' : '') + s;
+  }
+  const sc = (v) => group(v, 1);
+  const mins = (sec) => group(sec / 60, 1);
+  function clock(sec) { sec = Math.round(sec); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  function clockCN(sec) { sec = Math.round(sec); const m = Math.floor(sec / 60), r = sec % 60; return m + ' 分' + (r ? ' ' + r + ' 秒' : '钟'); }
+  const pctS = (v) => group(v * 100, 1) + '%';
+  function numStr(v) { return String(Math.round(v * 100) / 100); }
+
+  /* —— 解析 —— */
+  function num(s, maxDec) {
+    const m = /^\s*(\d+(?:\.\d+)?)\s*$/.exec(String(s == null || typeof s === 'object' ? 'x' : s));
+    if (!m) return null;
+    if (maxDec != null && (m[1].split('.')[1] || '').length > maxDec) return null;
+    return parseFloat(m[1]);
+  }
+  const LINE = /^(.*?\S)\s+(\d+)\s*题?\s+(\d+(?:\.\d{1,2})?)\s*分?\s+(\d+)\s*秒?\s+(\d+(?:\.\d)?)\s*%?(?:\s+蒙\s*(\d+(?:\.\d)?)\s*%?)?\s*$/;
+  function parseSections(txt, errs) {
+    const out = [];
+    let bad = 0;
+    String(txt == null || typeof txt === 'object' ? '' : txt).split('\n').forEach((raw, i) => {
+      const t = raw.trim();
+      if (!t || t[0] === '#') return;
+      const m = LINE.exec(t);
+      if (!m || /^[\d.\s]+$/.test(m[1])) {
+        bad++;
+        if (bad <= 2) errs.push({ field: 'sections', msg: '第 ' + (i + 1) + ' 行「' + t.slice(0, 18) + '」看不懂：写成「名字 题数题 每题分值分 每题秒数秒 正确率%」，如「言语理解 40题 1分 50秒 75%」，末尾可加「蒙25%」' });
+        return;
+      }
+      const name = m[1].trim().slice(0, 16);
+      const n = parseInt(m[2], 10), p = parseFloat(m[3]), t1 = parseInt(m[4], 10), acc = parseFloat(m[5]) / 100;
+      const g = m[6] == null ? 0.25 : parseFloat(m[6]) / 100;
+      const e0 = errs.length;
+      if (n < 1 || n > MAX_Q) errs.push({ field: 'sections', msg: '「' + name + '」题数要在 1–' + MAX_Q + ' 之间' });
+      if (p <= 0 || p > 100) errs.push({ field: 'sections', msg: '「' + name + '」每题分值要大于 0、不超过 100' });
+      if (t1 < 1 || t1 > 1800) errs.push({ field: 'sections', msg: '「' + name + '」每题秒数要在 1–1800 之间' });
+      if (acc > 1) errs.push({ field: 'sections', msg: '「' + name + '」正确率不能超过 100%' });
+      if (g > 1) errs.push({ field: 'sections', msg: '「' + name + '」蒙对率不能超过 100%' });
+      if (out.some((x) => x.name === name)) errs.push({ field: 'sections', msg: '名字「' + name + '」重复了，换个名字好区分' });
+      if (errs.length === e0) out.push({ name, n, p, t: t1, acc, g });
+    });
+    if (bad > 2) errs.push({ field: 'sections', msg: '还有 ' + (bad - 2) + ' 行看不懂' });
+    if (!out.length && !errs.some((e) => e.field === 'sections')) errs.push({ field: 'sections', msg: '至少写一个部分' });
+    if (out.length > MAX_SECTIONS) errs.push({ field: 'sections', msg: '最多 ' + MAX_SECTIONS + ' 个部分，现在有 ' + out.length + ' 个' });
+    const tq = out.reduce((a, x) => a + x.n, 0);
+    if (tq > MAX_TOTAL_Q) errs.push({ field: 'sections', msg: '总题数最多 ' + MAX_TOTAL_Q + '，现在 ' + tq });
+    return out;
+  }
+  function parse(s) {
+    s = s || {};
+    const errs = [];
+    const total = num(s.total, 1), reserve = num(s.reserve, 1), tg = num(s.tg, 0);
+    if (total == null || total < 1 || total > MAX_MIN) errs.push({ field: 'total', msg: '考试总时长写 1–' + MAX_MIN + ' 分钟，最多一位小数' });
+    if (reserve == null) errs.push({ field: 'reserve', msg: '留给涂卡检查的时间写分钟数（可以是 0），最多一位小数' });
+    else if (total != null && reserve >= total) errs.push({ field: 'reserve', msg: '留出的 ' + reserve + ' 分钟不能 ≥ 考试总时长 ' + total + ' 分钟' });
+    if (tg == null || tg > 60) errs.push({ field: 'tg', msg: '蒙一题要几秒：写 0–60 的整数' });
+    const secs = parseSections(s.sections, errs);
+    if (tg != null && tg <= 60) secs.forEach((x) => { if (x.t <= tg) errs.push({ field: 'sections', msg: '「' + x.name + '」每题 ' + x.t + ' 秒，不比蒙一题的 ' + tg + ' 秒长，这页没法区分做和蒙' }); });
+    if (errs.length) return { errs };
+    const A = Math.round((total - reserve) * 60);
+    return { errs, P: { total, reserve, tg, A, secs } };
+  }
+
+  /* —— 精确最优：逐题 0/1 背包，每题三选一（空着/蒙/做），时间按整秒，dp[x] = 用时不超过 x 秒的最高预期分 —— */
+  function optimize(P, cap) {
+    cap = cap == null ? P.A : cap;
+    const items = [];
+    P.secs.forEach((s, si) => { for (let k = 0; k < s.n; k++) items.push(si); });
+    const N = items.length, W = cap + 1;
+    let dp = new Float64Array(W);
+    const ch = new Uint8Array(N * W);
+    for (let i = 0; i < N; i++) {
+      const s = P.secs[items[i]], t = s.t, tg = P.tg, a = s.p * s.acc, c = s.p * s.g, base = i * W;
+      for (let x = cap; x >= 0; x--) {
+        let best = dp[x], b = 0;
+        if (c > 0 && x >= tg) { const v = dp[x - tg] + c; if (v > best + EPS) { best = v; b = 2; } }
+        if (x >= t) { const v = dp[x - t] + a; if (v > best + EPS) { best = v; b = 1; } }
+        dp[x] = best; ch[base + x] = b;
+      }
+    }
+    function plan(budget) {
+      const done = P.secs.map(() => 0), guess = P.secs.map(() => 0);
+      let x = Math.min(budget, cap);
+      for (let i = N - 1; i >= 0; i--) {
+        const b = ch[i * W + x], s = P.secs[items[i]];
+        if (b === 1) { done[items[i]]++; x -= s.t; } else if (b === 2) { guess[items[i]]++; x -= P.tg; }
+      }
+      return P.secs.map((s, i) => summarize(P, s, done[i], guess[i]));
+    }
+    return { dp, plan, cap };
+  }
+  function summarize(P, s, done, guess) {
+    const blank = s.n - done - guess;
+    return { name: s.name, n: s.n, done, guess, blank, sec: done * s.t + guess * P.tg, score: done * s.p * s.acc + guess * s.p * s.g, full: s.n * s.p };
+  }
+
+  /* —— 对照：照卷面顺序硬做；做这一题后剩的时间不够把后面全蒙完，就从这一题起全蒙（蒙不动就空着）—— */
+  function inOrder(P) {
+    const list = [];
+    P.secs.forEach((s, si) => { for (let k = 0; k < s.n; k++) list.push(si); });
+    let R = P.A, switched = null, t = 0;
+    const done = P.secs.map(() => 0), guess = P.secs.map(() => 0);
+    const canGuess = (si) => P.secs[si].g > 0;
+    for (let j = 0; j < list.length; j++) {
+      const s = P.secs[list[j]];
+      const rest = list.slice(j + 1).filter(canGuess).length;
+      if (switched == null && R - s.t >= rest * P.tg) { done[list[j]]++; R -= s.t; t += s.t; continue; }
+      if (switched == null) switched = { at: t, sec: list[j], q: j - list.indexOf(list[j]) + 1, left: list.length - j };
+      if (canGuess(list[j]) && R >= P.tg) { guess[list[j]]++; R -= P.tg; t += P.tg; }
+    }
+    const rows = P.secs.map((s, i) => summarize(P, s, done[i], guess[i]));
+    return { rows, score: rows.reduce((a, r) => a + r.score, 0), used: t, switched };
+  }
+
+  /* —— 主计算 —— */
+  function rate(P, s) { return (s.p * (s.acc - s.g)) / (s.t - P.tg) * 60; } /* 把一道「蒙」换成「做」，每多花 1 分钟多拿几分 */
+  function calculate(s) {
+    const q = parse(s);
+    if (q.errs.length) return { ok: false, errors: q.errs };
+    const P = q.P;
+    const needAll = P.secs.reduce((a, x) => a + x.n * x.t, 0);
+    const full = P.secs.reduce((a, x) => a + x.n * x.p, 0);
+    const hi = Math.max(P.A, Math.min(needAll, Math.round(P.A * 1.5)));
+    const O = optimize(P, hi);
+    const rows = O.plan(P.A);
+    const score = rows.reduce((a, r) => a + r.score, 0), used = rows.reduce((a, r) => a + r.sec, 0);
+    const ord = inOrder(P);
+    const lo = Math.max(0, Math.round(P.A * 0.5)), steps = 40;
+    const curve = [];
+    for (let k = 0; k <= steps; k++) { const x = Math.round(lo + (hi - lo) * k / steps); curve.push({ sec: x, score: O.dp[x] }); }
+    const at = (x) => O.dp[Math.max(0, Math.min(hi, x))];
+    const R = { ok: true, P, rows, score, used, needAll, full, ord, curve, rates: P.secs.map((x) => rate(P, x)),
+      plus10: hi >= P.A + 600 ? at(P.A + 600) - score : null, minus10: P.A >= 600 ? score - at(P.A - 600) : null };
+    R.timeline = timeline(R);
+    R.headline = headline(R);
+    R.facts = facts(R);
+    return R;
+  }
+  function timeline(R) {
+    let t = 0;
+    const seg = R.rows.map((r) => { const o = { name: r.name, start: t, end: t + r.sec, done: r.done, guess: r.guess, blank: r.blank }; t += r.sec; return o; });
+    return seg;
+  }
+  function biggestCut(R) {
+    let best = null;
+    R.rows.forEach((r) => { const cut = r.n - r.done; if (cut > 0 && (!best || cut / r.n > (best.n - best.done) / best.n + EPS)) best = r; });
+    return best;
+  }
+  function cutText(r) {
+    if (r.done === 0) return r.name + '一题都不做' + (r.guess ? '、全蒙' : '、全空着');
+    return r.name + '只做 ' + r.done + ' 题' + (r.guess ? '、蒙 ' + r.guess + ' 题' : '') + (r.blank ? '、空 ' + r.blank + ' 题' : '');
+  }
+  function headline(R) {
+    const P = R.P, tq = P.secs.reduce((a, x) => a + x.n, 0);
+    const base = '可用 ' + mins(P.A) + ' 分钟（' + P.total + ' 分钟减去留出的 ' + P.reserve + ' 分钟）';
+    const cut = biggestCut(R);
+    if (R.needAll <= P.A && !cut) return base + '，' + tq + ' 题全做完要 ' + mins(R.needAll) + ' 分钟，还富余 ' + mins(P.A - R.needAll) + ' 分钟：不用取舍，预期约 ' + sc(R.score) + ' 分（满分 ' + sc(R.full) + '）。';
+    const diff = R.score - R.ord.score;
+    let h = base + '，' + tq + ' 题全做要 ' + mins(R.needAll) + ' 分钟' + (R.needAll > P.A ? '，做不完' : '') + '。照这份预算预期约 ' + sc(R.score) + ' 分（满分 ' + sc(R.full) + '）';
+    if (diff >= 0.05) h += '，比照卷面顺序硬做的 ' + sc(R.ord.score) + ' 分多 ' + sc(diff) + ' 分';
+    else h += '，和照卷面顺序硬做一样（' + sc(R.ord.score) + ' 分）';
+    if (cut) h += '；最该少做的是' + cutText(cut);
+    return h + '。';
+  }
+  function facts(R) {
+    const P = R.P, F = [];
+    const order = P.secs.map((s, i) => ({ s, i, r: R.rates[i] })).sort((a, b) => b.r - a.r || a.i - b.i);
+    F.push('把一道「蒙」换成「认真做」，每多花 1 分钟多拿几分：' + order.map((o) => o.s.name + ' ' + group(o.r, 2)).join('，') + '。时间不够时先砍排在后面的。');
+    order.filter((o) => o.r <= 0).forEach((o) => F.push(o.s.name + '的正确率 ' + pctS(o.s.acc) + ' 不高于蒙对率 ' + pctS(o.s.g) + '：照这些数，做了还不如蒙。'));
+    const sw = R.ord.switched;
+    if (sw) F.push('照卷面顺序硬做：开考 ' + clockCN(sw.at) + '时做到' + P.secs[sw.sec].name + '第 ' + sw.q + ' 题，再做就来不及把后面蒙完，从这题起剩下 ' + sw.left + ' 题只能蒙或空着，预期约 ' + sc(R.ord.score) + ' 分。');
+    else F.push('照卷面顺序硬做也能全做完，用 ' + mins(R.ord.used) + ' 分钟。');
+    if (R.used < P.A) F.push('这份预算用 ' + mins(R.used) + ' 分钟，可用时间里还空 ' + mins(P.A - R.used) + ' 分钟' + (R.needAll > P.A ? '（再塞一道题塞不下，可以留着检查）' : '') + '。');
+    if (R.plus10 != null && R.plus10 >= 0.05) F.push('多给 10 分钟，预期多 ' + sc(R.plus10) + ' 分' + (R.minus10 != null ? '；少 10 分钟，少 ' + sc(R.minus10) + ' 分' : '') + '。');
+    else if (R.minus10 != null && R.minus10 >= 0.05) F.push('少 10 分钟，预期少 ' + sc(R.minus10) + ' 分。');
+    F.push('预期分是平均情况：按你填的正确率和每题秒数算，真考时题目难易、手感都会让结果上下浮动。');
+    return F;
+  }
+
+  /* —— 建议：改一处输入，同一个 calculate 重算 —— */
+  function norm(s) { const o = {}; FIELDS.forEach((k) => { o[k] = String(s[k] == null ? '' : s[k]); }); return o; }
+  function line(x) { return x.name + ' ' + x.n + '题 ' + numStr(x.p) + '分 ' + x.t + '秒 ' + numStr(x.acc * 100) + '%' + (Math.abs(x.g - 0.25) > EPS ? ' 蒙' + numStr(x.g * 100) + '%' : ''); }
+  function withSec(s, P, i, patch) { return Object.assign(norm(s), { sections: P.secs.map((x, j) => line(j === i ? Object.assign({}, x, patch) : x)).join('\n') }); }
+  function suggestions(s, R) {
+    if (!R || !R.ok) return [];
+    const P = R.P, out = [];
+    const evalState = (st) => { const q = parse(st); if (q.errs.length) return null; const O = optimize(q.P, q.P.A); return O.plan(q.P.A).reduce((a, r) => a + r.score, 0); };
+    const bestOf = (cands) => { let b = null; cands.forEach((c) => { if (!c) return; const v = evalState(c.state); if (v != null && v - R.score >= 0.05 && (!b || v > b.v + EPS)) b = Object.assign(c, { v }); }); return b; };
+    const speed = bestOf(P.secs.map((x, i) => { const t2 = Math.max(P.tg + 1, x.t - 10); return t2 < x.t ? { state: withSec(s, P, i, { t: t2 }), text: (v) => x.name + '每题从 ' + x.t + ' 秒练到 ' + t2 + ' 秒：预期 ' + sc(R.score) + ' → ' + sc(v) + ' 分' } : null; }));
+    if (speed) out.push({ text: speed.text(speed.v), state: speed.state, value: speed.v });
+    const acc = bestOf(P.secs.map((x, i) => { const a2 = Math.min(1, Math.round((x.acc + 0.05) * 1000) / 1000); return a2 > x.acc ? { state: withSec(s, P, i, { acc: a2 }), text: (v) => x.name + '正确率从 ' + pctS(x.acc) + ' 提到 ' + pctS(a2) + '：预期 ' + sc(R.score) + ' → ' + sc(v) + ' 分' } : null; }));
+    if (acc) out.push({ text: acc.text(acc.v), state: acc.state, value: acc.v });
+    if (P.reserve >= 2) {
+      const r2 = Math.round((P.reserve - 2) * 10) / 10, st = Object.assign(norm(s), { reserve: String(r2) }), v = evalState(st);
+      if (v != null && v - R.score >= 0.05) out.push({ text: '涂卡检查从 ' + P.reserve + ' 分钟压到 ' + r2 + ' 分钟：预期 ' + sc(R.score) + ' → ' + sc(v) + ' 分（漏涂的风险这页不算）', state: st, value: v });
+    }
+    return out;
+  }
+
+  /* —— 导出 —— */
+  function head() { return ['部分', '题数', '每题分', '每题秒数', '正确率', '蒙对率', '做（题）', '蒙（题）', '空（题）', '分到（分钟）', '预期得分', '顺序硬做得分']; }
+  function tableRows(R) {
+    return R.rows.map((r, i) => { const x = R.P.secs[i]; return [r.name, String(r.n), numStr(x.p), String(x.t), numStr(x.acc * 100) + '%', numStr(x.g * 100) + '%', String(r.done), String(r.guess), String(r.blank), String(Math.round(r.sec / 6) / 10), String(Math.round(r.score * 10) / 10), String(Math.round(R.ord.rows[i].score * 10) / 10)]; });
+  }
+  function csvCell(x) { x = String(x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }
+  function toCSV(R, stamp) {
+    const P = R.P;
+    const meta = '# 考场分钟预算 导出于 ' + stamp + '；总时长 ' + P.total + ' 分钟，留出 ' + P.reserve + ' 分钟，蒙一题 ' + P.tg + ' 秒；预期 ' + sc(R.score) + ' 分，顺序硬做 ' + sc(R.ord.score) + ' 分（默认为虚构示例）';
+    return '\ufeff' + [meta].concat([head()].concat(tableRows(R)).map((r) => r.map(csvCell).join(','))).join('\n') + '\n';
+  }
+  function toMD(R, stamp, sgs) {
+    const L = ['# 考场分钟预算', '', '导出于 ' + stamp + '。默认数据是虚构示例，不代表任何考试的官方分值。', '', '**' + R.headline + '**', ''];
+    R.facts.forEach((f) => L.push('- ' + f));
+    L.push('', '## 看表时刻（照卷面顺序，每部分先做后蒙）', '');
+    R.timeline.forEach((g) => L.push('- ' + clock(g.start) + '–' + clock(g.end) + ' ' + g.name + '：做 ' + g.done + (g.guess ? '，蒙 ' + g.guess : '') + (g.blank ? '，空 ' + g.blank : '')));
+    L.push('', '| ' + head().join(' | ') + ' |', '|' + head().map(() => '---').join('|') + '|');
+    tableRows(R).forEach((r) => L.push('| ' + r.join(' | ') + ' |'));
+    if (sgs && sgs.length) { L.push('', '## 改一处试试'); sgs.forEach((x) => L.push('- ' + x.text)); }
+    L.push('', '算法：逐题三选一（做/蒙/空）的 0/1 背包，时间按整秒，精确求预期分最高；预期分是平均情况。');
+    return L.join('\n') + '\n';
+  }
+  function toJSON(s, R, stamp) {
+    const o = { app: '考场分钟预算', exported_at: stamp, input: norm(s) };
+    if (R && R.ok) o.result = { headline: R.headline, expected: Math.round(R.score * 100) / 100, in_order: Math.round(R.ord.score * 100) / 100, sections: R.rows.map((r) => ({ name: r.name, done: r.done, guess: r.guess, blank: r.blank, seconds: r.sec, expected: Math.round(r.score * 100) / 100 })) };
+    return JSON.stringify(o, null, 2);
+  }
+
+  const API = { DEFAULT, PRESETS, FIELDS, parse, optimize, inOrder, calculate, suggestions, summarize, rate, toCSV, toMD, toJSON, tableRows, head, group, sc, mins, clock, clockCN, pctS, numStr, line };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.AppCore = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+/* 考场分钟预算 · 界面层 */
+(function () {
+  'use strict';
+  const C = window.AppCore;
+  const KEY = 'exam-minute-budget:v1';
+  const NAME = '考场分钟预算';
+  const FIELDS = C.FIELDS;
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const COL = { ink: '#26231d', sub: '#5b554a', done: '#b98a3e', guess: '#e6c98f', rest: '#d9d3c6', res: '#e4dccb', red: '#a8321f', bg: '#f5f2ea', line: '#7a4b12' };
+  let state = copy(C.DEFAULT);
+  let last = null, lastSg = [];
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 隐私模式忽略 */ } }
+  function load() {
+    try {
+      const o = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+      const out = {};
+      for (const k of FIELDS) { const v = o[k]; if (v != null && typeof v === 'object') return null; out[k] = v == null ? '' : String(v).slice(0, k === 'sections' ? 1200 : 20); }
+      return out;
+    } catch (e) { return null; }
+  }
+  function fill() { FIELDS.forEach((k) => { $(k).value = state[k]; }); }
+
+  function segs(R) {
+    const P = R.P, T = P.total * 60, out = [];
+    R.rows.forEach((r, i) => {
+      const x = P.secs[i];
+      if (r.done) out.push({ k: 'd', sec: r.done * x.t, name: r.name, label: r.name + ' 做 ' + r.done });
+      if (r.guess) out.push({ k: 'g', sec: r.guess * P.tg, name: r.name, label: r.name + ' 蒙 ' + r.guess });
+    });
+    if (P.A - R.used > 0) out.push({ k: 'r', sec: P.A - R.used, label: '余量' });
+    if (T - P.A > 0) out.push({ k: 's', sec: T - P.A, label: '涂卡检查' });
+    return out;
+  }
+  function clockList(R) {
+    const L = [];
+    R.timeline.forEach((g) => {
+      const what = g.done === 0 && g.guess === 0 ? '整部分空着（' + g.blank + ' 题）' : g.done === 0 ? '全蒙 ' + g.guess + ' 题' + (g.blank ? '，空 ' + g.blank + ' 题' : '') : '做 ' + g.done + ' 题' + (g.guess ? '，再蒙 ' + g.guess + ' 题' : '') + (g.blank ? '，空 ' + g.blank + ' 题' : '');
+      L.push({ t: C.clock(g.start) + ' – ' + C.clock(g.end), s: g.name + '：' + what });
+    });
+    if (R.P.total * 60 > R.P.A) L.push({ t: C.clock(R.P.A) + ' – ' + C.clock(R.P.total * 60), s: '停笔涂卡、检查' + (R.P.A - R.used > 0 ? '（前面还空 ' + C.mins(R.P.A - R.used) + ' 分钟可先用上）' : '') });
+    return L;
+  }
+  function table(R) {
+    let h = '<tr><th>部分</th><th>题数</th><th>做</th><th>蒙</th><th>空</th><th>分到（分钟）</th><th>预期得分</th><th>顺序硬做</th></tr>';
+    R.rows.forEach((r, i) => {
+      const o = R.ord.rows[i];
+      h += '<tr><td>' + esc(r.name) + '</td><td>' + r.n + '</td><td' + (r.done < r.n ? ' class="cut"' : '') + '>' + r.done + '</td><td>' + r.guess + '</td><td>' + r.blank + '</td><td>' + C.mins(r.sec) + '</td><td>' + C.sc(r.score) + '</td><td>' + C.sc(o.score) + '</td></tr>';
+    });
+    const tq = R.rows.reduce((a, r) => a + r.n, 0), td = R.rows.reduce((a, r) => a + r.done, 0), tg = R.rows.reduce((a, r) => a + r.guess, 0), tb = R.rows.reduce((a, r) => a + r.blank, 0);
+    h += '<tr class="sum"><td>合计</td><td>' + tq + '</td><td>' + td + '</td><td>' + tg + '</td><td>' + tb + '</td><td>' + C.mins(R.used) + '</td><td>' + C.sc(R.score) + '</td><td>' + C.sc(R.ord.score) + '</td></tr>';
+    return h;
+  }
+  function curveSvg(R, opt) {
+    opt = opt || {};
+    const pts = R.curve; if (pts.length < 2) return '';
+    const W = opt.w || 900, H = opt.h || 270, L = 86, B = 46, T = 18, RT = 18, FS = opt.fs || 12;
+    const x0 = pts[0].sec, x1 = pts[pts.length - 1].sec, ymax = R.full;
+    const yr = ymax - pts[0].score, ystep = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((v) => yr / v <= 5) || 1000;
+    const ymin = Math.max(0, Math.floor(pts[0].score / ystep) * ystep);
+    const X = (v) => L + (v - x0) / (x1 - x0 || 1) * (W - L - RT), Y = (v) => T + (1 - (v - ymin) / (ymax - ymin || 1)) * (H - T - B);
+    let g = '';
+    const yt = []; for (let v = ymin; v < ymax - ystep * 0.3; v += ystep) yt.push(v); yt.push(ymax);
+    for (const v of yt) { g += '<line x1="' + L + '" x2="' + (W - RT) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#ebe4d6"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="' + (FS - 1) + '" fill="#8c8577">' + C.sc(v) + (v === ymax ? '（满分）' : '') + '</text>'; }
+    const span = (x1 - x0) / 60, stepM = [1, 2, 5, 10, 15, 20, 30, 60].find((s) => span / s <= 8) || 60;
+    for (let m = Math.ceil(x0 / 60 / stepM) * stepM; m * 60 <= x1 + 1e-9; m += stepM) g += '<text x="' + X(m * 60) + '" y="' + (H - B + 16) + '" text-anchor="middle" font-size="' + (FS - 1) + '" fill="#8c8577">' + m + '</text>';
+    g += '<text x="' + ((L + W - RT) / 2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="' + (FS - 1) + '" fill="#8c8577">可用时间（分钟）</text>';
+    g += '<polyline fill="none" stroke="' + COL.line + '" stroke-width="2" points="' + pts.map((p) => X(p.sec).toFixed(1) + ',' + Y(p.score).toFixed(1)).join(' ') + '"/>';
+    g += '<circle cx="' + X(R.P.A).toFixed(1) + '" cy="' + Y(R.score).toFixed(1) + '" r="5" fill="' + COL.red + '"/>';
+    const lx = X(R.P.A), anchor = lx > W - 200 ? 'end' : 'start', dx = anchor === 'end' ? -9 : 9;
+    g += '<text x="' + (lx + dx).toFixed(1) + '" y="' + (Y(R.score) + 18).toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + FS + '" fill="' + COL.red + '">现在 ' + C.mins(R.P.A) + ' 分钟 · ' + C.sc(R.score) + ' 分</text>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="可用时间与预期分" font-family="PingFang SC, Microsoft YaHei, sans-serif">' + g + '</svg>';
+  }
+  function showErrors(errs) {
+    const e = $('error');
+    FIELDS.forEach((k) => $(k).classList.toggle('bad', errs.some((x) => x.field === k)));
+    if (!errs.length) { e.style.display = 'none'; e.textContent = ''; return; }
+    e.style.display = 'block';
+    e.textContent = errs.slice(0, 4).map((x) => x.msg).join('；') + (errs.length > 4 ? '；还有 ' + (errs.length - 4) + ' 处' : '');
+  }
+  function update() {
+    save();
+    const R = C.calculate(state);
+    last = R;
+    if (!R.ok) { showErrors(R.errors); $('out').style.display = 'none'; lastSg = []; return; }
+    showErrors([]);
+    $('out').style.display = '';
+    $('big').textContent = R.headline;
+    $('sBest').textContent = C.sc(R.score); $('sOrd').textContent = C.sc(R.ord.score); $('sFull').textContent = C.sc(R.full);
+    $('facts').innerHTML = R.facts.map((f) => '<li>' + esc(f) + '</li>').join('');
+    $('tbl').innerHTML = table(R);
+    const sg = segs(R), T = R.P.total * 60;
+    $('strip').innerHTML = sg.map((s) => '<div class="' + s.k + '" style="width:' + (s.sec / T * 100).toFixed(3) + '%" title="' + esc(s.label) + '">' + (s.k === 'd' && s.sec / T > 0.12 ? '<em>' + esc(s.name) + '</em>' : '') + '</div>').join('');
+    $('lane').textContent = '0:00 开考 · ' + (T > R.P.A ? C.clock(R.P.A) + ' 停笔涂卡 · ' : '') + C.clock(T) + ' 收卷';
+    $('clock').innerHTML = clockList(R).map((x) => '<li><b>' + esc(x.t) + '</b><span>' + esc(x.s) + '</span></li>').join('');
+    $('curve').innerHTML = curveSvg(R);
+    lastSg = C.suggestions(state, R);
+    $('sugCard').style.display = lastSg.length ? '' : 'none';
+    $('sugs').innerHTML = lastSg.map((s, i) => '<div class="sug"><span>' + esc(s.text) + '</span><button type="button" data-sg="' + i + '">照这样改</button></div>').join('');
+  }
+
+  /* —— 导出 —— */
+  function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function dl(name, blob) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function wrap(ctx, text, maxW, maxLines) {
+    const out = []; let line = '', cut = false;
+    for (const ch of String(text)) {
+      if (ctx.measureText(line + ch).width > maxW && line) {
+        if (out.length + 1 === maxLines) { cut = true; line += ch; break; }
+        let carry = ch;
+        const tail = /[0-9][0-9.,:%]*$|.$/u.exec(line)[0];
+        if ((/[0-9.,%:]/.test(ch) || /[、，。：；）」』！？,.)]/.test(ch)) && tail.length < line.length && (/[0-9]/.test(tail) || !/[0-9.,%:]/.test(ch))) { carry = tail + ch; line = line.slice(0, -tail.length); }
+        out.push(line.replace(/\s+$/, '')); line = carry.replace(/^\s+/, '');
+      } else line += ch;
+    }
+    if (cut) { let l = line; while (l && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1); out.push(l + '…'); }
+    else if (line) out.push(line);
+    return out;
+  }
+  function card(R) {
+    const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    const F = '"PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = COL.bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = COL.ink; g.font = '700 54px ' + F; g.fillText(NAME, 72, 118);
+    g.fillStyle = COL.sub; g.font = '26px ' + F; g.fillText('总时长 ' + R.P.total + ' 分钟 · 留 ' + R.P.reserve + ' 分钟涂卡检查 · 蒙一题 ' + R.P.tg + ' 秒', 72, 166);
+    let y = 268;
+    g.fillStyle = COL.line; g.font = '700 84px ' + F; g.fillText(C.sc(R.score), 72, y);
+    const w1 = g.measureText(C.sc(R.score)).width;
+    g.font = '28px ' + F; g.fillStyle = COL.sub; g.fillText('预期分 / 满分 ' + C.sc(R.full), 72 + w1 + 18, y);
+    y += 50;
+    g.fillText('照卷面顺序硬做：' + C.sc(R.ord.score) + ' 分', 72, y);
+    y += 44;
+    /* 时间条 */
+    const sg = segs(R), T = R.P.total * 60, bw = W - 144;
+    let x = 72;
+    sg.forEach((s) => { const w = s.sec / T * bw; g.fillStyle = s.k === 'd' ? COL.done : s.k === 'g' ? COL.guess : s.k === 'r' ? COL.rest : COL.res; g.fillRect(x, y, Math.max(1, w - 2), 46); x += w; });
+    y += 84;
+    /* 预算表 */
+    g.font = '600 26px ' + F; g.fillStyle = COL.sub;
+    const cols = [72, 430, 560, 680, 820];
+    ['部分', '做', '蒙', '空', '分钟'].forEach((t, i) => g.fillText(t, cols[i], y));
+    y += 14;
+    R.rows.slice(0, 8).forEach((r) => {
+      y += 46;
+      g.fillStyle = COL.ink; g.font = '26px ' + F;
+      g.fillText(wrap(g, r.name, 330, 1)[0], cols[0], y);
+      g.fillStyle = r.done < r.n ? COL.red : COL.ink; g.font = (r.done < r.n ? '700 ' : '') + '26px ' + F; g.fillText(r.done + '/' + r.n, cols[1], y);
+      g.fillStyle = COL.ink; g.font = '26px ' + F; g.fillText(String(r.guess), cols[2], y); g.fillText(String(r.blank), cols[3], y); g.fillText(C.mins(r.sec), cols[4], y);
+    });
+    y += 72;
+    g.fillStyle = COL.ink; g.font = '600 28px ' + F; g.fillText('看表时刻', 72, y); y += 8;
+    const cl = clockList(R);
+    const room = Math.max(1, Math.floor((H - 150 - y) / 40)), shown = cl.length > room ? cl.slice(0, room - 1) : cl;
+    shown.forEach((c, i) => {
+      y += 40;
+      g.fillStyle = COL.line; g.font = '600 24px ' + F; g.fillText(c.t, 72, y);
+      g.fillStyle = COL.ink; g.font = '24px ' + F; g.fillText(wrap(g, /^停笔/.test(c.s) ? '停笔涂卡、检查' : c.s, W - 144 - 270, 1)[0], 342, y);
+    });
+    if (shown.length < cl.length) { y += 40; g.fillStyle = COL.sub; g.font = '24px ' + F; g.fillText('……还有 ' + (cl.length - shown.length) + ' 行，见页面', 72, y); }
+    y += 64;
+    const sgx = lastSg[0];
+    if (sgx && y < H - 240) {
+      g.fillStyle = '#2f6a3c'; g.font = '600 28px ' + F; g.fillText('先练这一处', 72, y); y += 42;
+      g.fillStyle = COL.ink; g.font = '26px ' + F;
+      wrap(g, sgx.text, W - 144, 2).forEach((l) => { g.fillText(l, 72, y); y += 38; });
+    }
+    g.fillStyle = '#8c8577'; g.font = '21px ' + F;
+    wrap(g, '题数、分值、每题秒数和正确率都是填写的，默认是虚构的练习卷。预期分是平均情况，不是保证。', W - 144, 2).forEach((l, i) => g.fillText(l, 72, H - 80 + i * 30));
+    return cv;
+  }
+  function bind() {
+    FIELDS.forEach((k) => $(k).addEventListener('input', () => { state[k] = $(k).value; update(); }));
+    $('sugs').addEventListener('click', (e) => { const b = e.target.closest('button[data-sg]'); if (!b) return; const s = lastSg[+b.getAttribute('data-sg')]; if (!s) return; state = copy(s.state); fill(); update(); });
+    $('presets').innerHTML = C.PRESETS.map((p, i) => '<button type="button" class="ghost" data-pre="' + i + '">' + esc(p[0]) + '</button>').join('');
+    $('presets').addEventListener('click', (e) => { const b = e.target.closest('button[data-pre]'); if (!b) return; state = copy(C.PRESETS[+b.getAttribute('data-pre')][1]); fill(); update(); });
+    $('reset').addEventListener('click', () => { state = copy(C.DEFAULT); fill(); update(); });
+    $('dlPNG').addEventListener('click', () => { if (!last || !last.ok) return; card(last).toBlob((b) => dl(NAME + '-1080x1350.png', b), 'image/png'); });
+    $('dlCSV').addEventListener('click', () => { if (!last || !last.ok) return; dl(NAME + '.csv', new Blob([C.toCSV(last, stamp())], { type: 'text/csv;charset=utf-8' })); });
+    $('dlMD').addEventListener('click', () => { if (!last || !last.ok) return; dl(NAME + '.md', new Blob([C.toMD(last, stamp(), lastSg)], { type: 'text/markdown;charset=utf-8' })); });
+    $('dlJSON').addEventListener('click', () => { dl(NAME + '-备份.json', new Blob([C.toJSON(state, last, stamp())], { type: 'application/json' })); });
+  }
+  window.__ex = { state: () => copy(state), last: () => (last && last.ok ? last.headline : null), DEFAULT: C.DEFAULT, presets: C.PRESETS, clock: () => (last && last.ok ? clockList(last) : null) };
+  const saved = load();
+  if (saved) state = saved;
+  fill(); bind(); update();
+})();
+
+  </script>
+</body>
+</html>
